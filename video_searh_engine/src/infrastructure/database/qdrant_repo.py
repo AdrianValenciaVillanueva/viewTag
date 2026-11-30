@@ -27,15 +27,23 @@ class QdrantVectorRepository(VectorRepositoryInterface):
         storage_path: str | None = None,
         collection_name: str | None = None,
         vector_size: int | None = None,
+        url: str | None = None,
+        api_key: str | None = None,
     ):
         # Usar settings como valores por defecto; permite override en tests
         self.storage_path = storage_path or settings.qdrant_storage_path
         self.collection = collection_name or settings.qdrant_collection_name
         self.vector_size = vector_size or settings.qdrant_vector_size
         self.upsert_batch_size = settings.upsert_batch_size
+        self.url = url or settings.qdrant_url
+        self.api_key = api_key or settings.qdrant_api_key
 
         # Inicializar la base de datos local
-        self.client = QdrantClient(path=self.storage_path)
+        if self.url:
+            self.client = QdrantClient(url=self.url, api_key=self.api_key or None)
+        else:
+            self.client = QdrantClient(path=self.storage_path)
+
         self._ensure_collection(self.vector_size)
 
     # Asegurar que la colección exista
@@ -46,6 +54,13 @@ class QdrantVectorRepository(VectorRepositoryInterface):
                 collection_name=self.collection,
                 vectors_config=VectorParams(size=vector_size, distance=Distance.COSINE),
             )
+        # crear indice de payload para video_name
+        try:
+            self.client.create_payload_index(
+                collection_name=self.collection, field_name="video_name", field_schema="keyword"
+            )
+        except Exception:
+            pass
 
     # Guardar vectores en la base de datos
     async def save_vectors(

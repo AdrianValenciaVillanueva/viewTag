@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     frame_batch_size: int = 64  # frames per batch during extraction
     image_batch_size: int = 32  # images per batch during embedding
     upsert_batch_size: int = 256  # points per batch during upsert
+    qdrant_url: str = ""  # URL de Qdrant (vacío = embebido)
+    qdrant_api_key: str = ""  # API key para Qdrant Cloud
 
     # API configuration
     api_host: str = "0.0.0.0"
