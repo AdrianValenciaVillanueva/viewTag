@@ -59,7 +59,10 @@ def test_api_key_invalid_returns_401(client, monkeypatch):
 def test_api_key_valid_passes(client, monkeypatch):
     monkeypatch.setattr(settings, "api_keys", "valid-key")
     from domain.interfaces.repository import SearchPage
-    client.app.state.search.execute.return_value = SearchPage(results=[], total=0, limit=5, offset=0)
+
+    client.app.state.search.execute.return_value = SearchPage(
+        results=[], total=0, limit=5, offset=0
+    )
     r = client.get("/search?q=test", headers={"X-API-Key": "valid-key"})
     assert r.status_code != 401
 
@@ -67,7 +70,10 @@ def test_api_key_valid_passes(client, monkeypatch):
 def test_no_api_key_anonymous_allowed(client, monkeypatch):
     monkeypatch.setattr(settings, "api_keys", "valid-key")
     from domain.interfaces.repository import SearchPage
-    client.app.state.search.execute.return_value = SearchPage(results=[], total=0, limit=5, offset=0)
+
+    client.app.state.search.execute.return_value = SearchPage(
+        results=[], total=0, limit=5, offset=0
+    )
     r = client.get("/search?q=test")
     # Anónimo permitido (no 401)
     assert r.status_code != 401

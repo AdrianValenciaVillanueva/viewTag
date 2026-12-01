@@ -86,11 +86,9 @@ app.add_middleware(RequestSizeLimitMiddleware)
 # Rate limiting
 setup_rate_limiting(app)
 
-# 1. Workaround: agregar rutas del router manualmente (include_router no funciona)
-for route in router.routes:
-    app.router.routes.append(route)
+app.include_router(router)
 
-# 2. Prometheus metrics - ANTES de endpoints que lo usan
+#  Prometheus metrics - ANTES de endpoints que lo usan
 instrumentator = Instrumentator(
     should_group_status_codes=False,
     should_ignore_untemplated=True,
@@ -99,7 +97,7 @@ instrumentator = Instrumentator(
 ).instrument(app)
 
 
-# 2. Endpoints adicionales
+# Endpoints adicionales
 @app.get("/metrics", include_in_schema=False)
 async def metrics():
     return Response(
