@@ -1,3 +1,4 @@
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -25,7 +26,7 @@ logger = get_logger(__name__)
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     # Startup
     cache = EmbeddingCache() if settings.embedding_cache_enabled and settings.redis_url else None
     embedder = SigLIPEmbedder(cache=cache)
@@ -73,7 +74,9 @@ if allowed_origins:
 
 # Límite de tamaño de request
 class RequestSizeLimitMiddleware(BaseHTTPMiddleware):
-    async def dispatch(self, request: Request, call_next):
+    async def dispatch(
+        self, request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
         content_length = request.headers.get("content-length")
         if content_length and int(content_length) > settings.max_request_size_mb * 1024 * 1024:
             return Response(status_code=413, content="Request body too large")
@@ -99,18 +102,18 @@ instrumentator = Instrumentator(
 
 # Endpoints adicionales
 @app.get("/metrics", include_in_schema=False)
-async def metrics():
+async def metrics() -> Response:
     return Response(
         content=generate_latest(instrumentator.registry), media_type=CONTENT_TYPE_LATEST
     )
 
 
 @app.get("/")
-async def read_root():
+async def read_root() -> dict[str, str]:
     return {"message": "Video Search Engine API"}
 
 
-def main():
+def main() -> None:
     """Entry point for the CLI command `viewtag-api`."""
     logger.info("starting_server", host=settings.api_host, port=settings.api_port)
     import uvicorn

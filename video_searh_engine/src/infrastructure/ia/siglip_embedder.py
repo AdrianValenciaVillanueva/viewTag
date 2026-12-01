@@ -1,10 +1,10 @@
 import asyncio
 import io
-from typing import Any
+from typing import Any, cast
 
 import torch
 from PIL import Image
-from transformers import AutoProcessor, SiglipModel
+from transformers import AutoProcessor, SiglipModel  # type: ignore[attr-defined]
 
 from config.settings import settings
 from domain.interfaces.cache import EmbeddingCacheInterface
@@ -127,7 +127,7 @@ class SigLIPEmbedder(VectorEmbedderInterface):
             )
             norms = image_features.norm(dim=1, keepdim=True).clamp(min=1e-12)
             image_features = image_features / norms
-            return image_features.cpu().tolist()
+            return cast(list[list[float]], image_features.cpu().tolist())
 
         all_vectors: list[list[float]] = []
         with torch.inference_mode():
@@ -158,6 +158,6 @@ class SigLIPEmbedder(VectorEmbedderInterface):
             )
             norms = text_features.norm(dim=1, keepdim=True).clamp(min=1e-12)
             text_features = text_features / norms
-            return text_features.squeeze(0).cpu().tolist()
+            return cast(list[float], text_features.squeeze(0).cpu().tolist())
 
         return await asyncio.to_thread(_process_text)

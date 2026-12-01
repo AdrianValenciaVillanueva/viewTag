@@ -1,3 +1,5 @@
+from typing import cast
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
@@ -61,16 +63,16 @@ router = APIRouter()
 
 @router.get("/health")
 @limiter.limit("100/minute")
-def health_check(request: Request):
+def health_check(request: Request) -> dict[str, str]:
     return {"status": "ok"}
 
 
 def get_process_service(request: Request) -> ProcessVideoService:
-    return request.app.state.process
+    return cast(ProcessVideoService, request.app.state.process)
 
 
 def get_search_service(request: Request) -> SearchVideoService:
-    return request.app.state.search
+    return cast(SearchVideoService, request.app.state.search)
 
 
 @router.post(
@@ -81,9 +83,14 @@ async def process_video(
     request: Request,
     body: ProcessRequest,
     service: ProcessVideoService = Depends(get_process_service),
-):
+) -> ProcessResponse:
     try:
-        return await service.execute(body.video_path, body.video_name)
+        result = await service.execute(body.video_path, body.video_name)
+        return ProcessResponse(
+            video_name=str(result["video_name"]),
+            frames_processed=int(str(result["frames_processed"])),
+            embeddings_saved=int(str(result["embeddings_saved"])),
+        )
     except FileNotFoundError as e:
         raise HTTPException(status_code=404, detail=str(e)) from e
     except ValueError as e:
@@ -98,7 +105,7 @@ async def process_videos(
     request: Request,
     body: BatchProcessRequest,
     service: ProcessVideoService = Depends(get_process_service),
-):
+) -> BatchProcessResponse:
     results: list[BatchProcessItem] = []
     succeeded = 0
     failed = 0
@@ -107,7 +114,13 @@ async def process_videos(
             result = await service.execute(video.video_path, video.video_name)
             results.append(
                 BatchProcessItem(
-                    video_path=video.video_path, status="ok", result=ProcessResponse(**result)
+                    video_path=video.video_path,
+                    status="ok",
+                    result=ProcessResponse(
+                        video_name=str(result["video_name"]),
+                        frames_processed=int(str(result["frames_processed"])),
+                        embeddings_saved=int(str(result["embeddings_saved"])),
+                    ),
                 )
             )
             succeeded += 1
@@ -138,7 +151,7 @@ async def search_video(
         default=None, description="Filtrar resultados por nombre de video"
     ),
     service: SearchVideoService = Depends(get_search_service),
-):
+) -> SearchPageResponse:
     try:
         page = await service.execute(q, limit=limit, offset=offset, video_name=video_name)
         return SearchPageResponse(

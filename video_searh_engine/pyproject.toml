@@ -95,3 +95,9 @@ no_implicit_optional = true
 show_error_codes = true
 namespace_packages = true
 explicit_package_bases = true
+mypy_path = "src"
+packages = ["api", "application", "config", "domain", "infrastructure", "observability"]
+
+[[tool.mypy.overrides]]
+module = ["decord.*", "torch.*", "transformers.*", "qdrant_client.*", "redis.*", "structlog.*", "PIL.*", "fastapi.*", "pydantic.*", "pydantic_settings.*", "slowapi.*", "prometheus_client.*", "prometheus_fastapi_instrumentator.*", "uvicorn.*"]
+ignore_missing_imports = true

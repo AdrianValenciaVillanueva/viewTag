@@ -2,6 +2,7 @@
 import asyncio
 import io
 import os
+from typing import Any
 
 from decord import VideoReader, cpu
 from PIL import Image
@@ -94,7 +95,7 @@ class DecordFrameExtractor(FrameExtractorInterface):
             if reader is not None:
                 del reader
 
-    def _encode_frame(self, frame_arr) -> bytes:
+    def _encode_frame(self, frame_arr: Any) -> bytes:
         """
         helper sincrono para comprimir un frame a JPEG
         """

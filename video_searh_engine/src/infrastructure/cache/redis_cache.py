@@ -1,6 +1,7 @@
 import asyncio
 import hashlib
 import json
+from typing import cast
 
 import redis
 
@@ -36,7 +37,7 @@ class EmbeddingCache(EmbeddingCacheInterface):
             raw = await asyncio.to_thread(self.client.get, self._key(image_bytes, model_name))
             if raw is None:
                 return None
-            return json.loads(raw)
+            return cast(list[float], json.loads(raw))
         except Exception:
             return None
 
@@ -54,7 +55,7 @@ class EmbeddingCache(EmbeddingCacheInterface):
                 if raw is None:
                     result.append(None)
                 else:
-                    result.append(json.loads(raw))
+                    result.append(cast(list[float], json.loads(raw)))
             return result
         except Exception:
             return [None] * len(images_bytes)

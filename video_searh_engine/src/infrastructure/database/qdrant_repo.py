@@ -1,6 +1,7 @@
 # Concrete implementation for data persistence using Qdrant
 import asyncio
 import uuid
+from typing import Any
 
 from qdrant_client import QdrantClient
 from qdrant_client.models import (
@@ -57,7 +58,9 @@ class QdrantVectorRepository(VectorRepositoryInterface):
         # crear indice de payload para video_name
         try:
             self.client.create_payload_index(
-                collection_name=self.collection, field_name="video_name", field_schema="keyword"
+                collection_name=self.collection,
+                field_name="video_name",
+                field_schema="keyword",  # type: ignore[arg-type]
             )
         except Exception:
             pass
@@ -134,7 +137,7 @@ class QdrantVectorRepository(VectorRepositoryInterface):
 
         # Buscar con paginación
         # Qdrant usa offset + limit
-        def _query():
+        def _query() -> Any:
             return self.client.query_points(
                 collection_name=self.collection,
                 query=query_vector,
