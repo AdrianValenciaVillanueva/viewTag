@@ -11,57 +11,100 @@ from config.settings import settings
 
 # Models
 class ProcessRequest(BaseModel):
-    video_path: str = Field(min_length=1)
-    video_name: str | None = None
+    video_path: str = Field(min_length=1, example="videos/demo.mp4")
+    video_name: str | None = Field(
+        default=None, example="demo", description="Nombre opcional para el video procesado"
+    )
 
 
 class ProcessResponse(BaseModel):
-    video_name: str
-    frames_processed: int
-    embeddings_saved: int
+    video_name: str = Field(example="demo")
+    frames_processed: int = Field(example=120)
+    embeddings_saved: int = Field(example=120)
 
 
 class BatchProcessItem(BaseModel):
-    video_path: str
-    status: str  # "ok" | "error"
-    result: ProcessResponse | None = None
+    video_path: str = Field(example="videos/demo.mp4")
+    status: str = Field(example="ok")  # "ok" | "error"
+    result: ProcessResponse | None = Field(
+        default=None,
+        example={"video_name": "demo", "frames_processed": 120, "embeddings_saved": 120},
+    )
     error: str | None = None
 
 
 class BatchProcessRequest(BaseModel):
     videos: list[ProcessRequest] = Field(
-        min_length=1, max_length=settings.max_batch_size, description="Lista de videos a procesar"
+        min_length=1,
+        max_length=settings.max_batch_size,
+        description="Lista de videos a procesar",
+        example=[
+            {"video_path": "videos/demo1.mp4", "video_name": "demo1"},
+            {"video_path": "videos/demo2.mp4", "video_name": "demo2"},
+        ],
     )
 
 
 class BatchProcessResponse(BaseModel):
-    results: list[BatchProcessItem]
-    total: int
-    succeeded: int
-    failed: int
+    results: list[BatchProcessItem] = Field(
+        description="Resultados del procesamiento de cada video",
+        example=[
+            {
+                "video_path": "videos/demo1.mp4",
+                "status": "ok",
+                "result": {"video_name": "demo1", "frames_processed": 120, "embeddings_saved": 120},
+                "error": None,
+            },
+            {
+                "video_path": "videos/demo2.mp4",
+                "status": "error",
+                "result": None,
+                "error": "File not found",
+            },
+        ],
+    )
+    total: int = Field(description="Número total de videos procesados", example=2)
+    succeeded: int = Field(description="Número de videos procesados exitosamente", example=1)
+    failed: int = Field(description="Número de videos que fallaron en el procesamiento", example=1)
 
 
 class SearchHit(BaseModel):
-    frame_id: str
-    video_name: str
-    timestamp_seconds: float
-    score: float
+    frame_id: str = Field(example="frame_0001")
+    video_name: str = Field(example="demo")
+    timestamp_seconds: float = Field(example=1.5)
+    score: float = Field(example=0.8)
 
 
 class SearchPageResponse(BaseModel):
     """Paginated search response with metadata."""
 
-    results: list[SearchHit]
-    total: int
-    limit: int
-    offset: int
-    has_more: bool
+    results: list[SearchHit] = Field(
+        description="Lista de resultados de búsqueda",
+        example=[
+            {
+                "frame_id": "frame_0001",
+                "video_name": "demo",
+                "timestamp_seconds": 1.5,
+                "score": 0.8,
+            },
+            {
+                "frame_id": "frame_0002",
+                "video_name": "demo",
+                "timestamp_seconds": 3.0,
+                "score": 0.75,
+            },
+        ],
+    )
+    total: int = Field(description="Número total de resultados encontrados", example=100)
+    limit: int = Field(example=10)
+    offset: int = Field(example=0)
+    has_more: bool = Field(example=True)
 
 
 router = APIRouter()
 
 
-@router.get("/health")
+@router.get("/health", tags=["Health"])
 @limiter.limit("100/minute")
 def health_check(request: Request) -> dict[str, str]:
     return {"status": "ok"}
@@ -76,7 +119,10 @@ def get_search_service(request: Request) -> SearchVideoService:
 
 
 @router.post(
-    "/process-video", response_model=ProcessResponse, dependencies=[Depends(validate_api_key)]
+    "/process-video",
+    tags=["Video"],
+    response_model=ProcessResponse,
+    dependencies=[Depends(validate_api_key)],
 )
 @limiter.limit("10/minute")
 async def process_video(
@@ -98,7 +144,10 @@ async def process_video(
 
 
 @router.post(
-    "/process-videos", response_model=BatchProcessResponse, dependencies=[Depends(validate_api_key)]
+    "/process-videos",
+    tags=["Video"],
+    response_model=BatchProcessResponse,
+    dependencies=[Depends(validate_api_key)],
 )
 @limiter.limit("5/minute")
 async def process_videos(
@@ -135,7 +184,12 @@ async def process_videos(
     )
 
 
-@router.get("/search", response_model=SearchPageResponse, dependencies=[Depends(validate_api_key)])
+@router.get(
+    "/search",
+    tags=["Search"],
+    response_model=SearchPageResponse,
+    dependencies=[Depends(validate_api_key)],
+)
 @limiter.limit("30/minute")
 async def search_video(
     request: Request,

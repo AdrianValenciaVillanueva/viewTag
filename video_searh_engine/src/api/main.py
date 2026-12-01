@@ -56,7 +56,12 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     logger.info("shutdown_complete")
 
 
-app = FastAPI(title="Video Search Engine", lifespan=lifespan)
+tags_metadata = [
+    {"name": "Health", "description": "Health checks y métricas."},
+    {"name": "Video", "description": "Procesamiento de videos."},
+    {"name": "Search", "description": "Búsqueda semántica."},
+]
+app = FastAPI(title="Video Search Engine", lifespan=lifespan, openapi_tags=tags_metadata)
 
 # CORS (solo si hay orígenes explícitos; si no, same-origin)
 allowed_origins = [
