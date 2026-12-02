@@ -11,24 +11,24 @@ from config.settings import settings
 
 # Models
 class ProcessRequest(BaseModel):
-    video_path: str = Field(min_length=1, example="videos/demo.mp4")
+    video_path: str = Field(min_length=1, examples=["videos/demo.mp4"])
     video_name: str | None = Field(
-        default=None, example="demo", description="Nombre opcional para el video procesado"
+        default=None, examples=["demo"], description="Nombre opcional para el video procesado"
     )
 
 
 class ProcessResponse(BaseModel):
-    video_name: str = Field(example="demo")
-    frames_processed: int = Field(example=120)
-    embeddings_saved: int = Field(example=120)
+    video_name: str = Field(examples=["demo"])
+    frames_processed: int = Field(examples=[120])
+    embeddings_saved: int = Field(examples=[120])
 
 
 class BatchProcessItem(BaseModel):
-    video_path: str = Field(example="videos/demo.mp4")
-    status: str = Field(example="ok")  # "ok" | "error"
+    video_path: str = Field(examples=["videos/demo.mp4"])
+    status: str = Field(examples=["ok"])  # "ok" | "error"
     result: ProcessResponse | None = Field(
         default=None,
-        example={"video_name": "demo", "frames_processed": 120, "embeddings_saved": 120},
+        examples=[{"video_name": "demo", "frames_processed": 120, "embeddings_saved": 120}],
     )
     error: str | None = None
 
@@ -38,9 +38,11 @@ class BatchProcessRequest(BaseModel):
         min_length=1,
         max_length=settings.max_batch_size,
         description="Lista de videos a procesar",
-        example=[
-            {"video_path": "videos/demo1.mp4", "video_name": "demo1"},
-            {"video_path": "videos/demo2.mp4", "video_name": "demo2"},
+        examples=[
+            [
+                {"video_path": "videos/demo1.mp4", "video_name": "demo1"},
+                {"video_path": "videos/demo2.mp4", "video_name": "demo2"},
+            ]
         ],
     )
 
@@ -48,31 +50,39 @@ class BatchProcessRequest(BaseModel):
 class BatchProcessResponse(BaseModel):
     results: list[BatchProcessItem] = Field(
         description="Resultados del procesamiento de cada video",
-        example=[
-            {
-                "video_path": "videos/demo1.mp4",
-                "status": "ok",
-                "result": {"video_name": "demo1", "frames_processed": 120, "embeddings_saved": 120},
-                "error": None,
-            },
-            {
-                "video_path": "videos/demo2.mp4",
-                "status": "error",
-                "result": None,
-                "error": "File not found",
-            },
+        examples=[
+            [
+                {
+                    "video_path": "videos/demo1.mp4",
+                    "status": "ok",
+                    "result": {
+                        "video_name": "demo1",
+                        "frames_processed": 120,
+                        "embeddings_saved": 120,
+                    },
+                    "error": None,
+                },
+                {
+                    "video_path": "videos/demo2.mp4",
+                    "status": "error",
+                    "result": None,
+                    "error": "File not found",
+                },
+            ]
         ],
     )
-    total: int = Field(description="Número total de videos procesados", example=2)
-    succeeded: int = Field(description="Número de videos procesados exitosamente", example=1)
-    failed: int = Field(description="Número de videos que fallaron en el procesamiento", example=1)
+    total: int = Field(description="Número total de videos procesados", examples=[2])
+    succeeded: int = Field(description="Número de videos procesados exitosamente", examples=[1])
+    failed: int = Field(
+        description="Número de videos que fallaron en el procesamiento", examples=[1]
+    )
 
 
 class SearchHit(BaseModel):
-    frame_id: str = Field(example="frame_0001")
-    video_name: str = Field(example="demo")
-    timestamp_seconds: float = Field(example=1.5)
-    score: float = Field(example=0.8)
+    frame_id: str = Field(examples=["frame_0001"])
+    video_name: str = Field(examples=["demo"])
+    timestamp_seconds: float = Field(examples=[1.5])
+    score: float = Field(examples=[0.8])
 
 
 class SearchPageResponse(BaseModel):
@@ -80,25 +90,27 @@ class SearchPageResponse(BaseModel):
 
     results: list[SearchHit] = Field(
         description="Lista de resultados de búsqueda",
-        example=[
-            {
-                "frame_id": "frame_0001",
-                "video_name": "demo",
-                "timestamp_seconds": 1.5,
-                "score": 0.8,
-            },
-            {
-                "frame_id": "frame_0002",
-                "video_name": "demo",
-                "timestamp_seconds": 3.0,
-                "score": 0.75,
-            },
+        examples=[
+            [
+                {
+                    "frame_id": "frame_0001",
+                    "video_name": "demo",
+                    "timestamp_seconds": 1.5,
+                    "score": 0.8,
+                },
+                {
+                    "frame_id": "frame_0002",
+                    "video_name": "demo",
+                    "timestamp_seconds": 3.0,
+                    "score": 0.75,
+                },
+            ]
         ],
     )
-    total: int = Field(description="Número total de resultados encontrados", example=100)
-    limit: int = Field(example=10)
-    offset: int = Field(example=0)
-    has_more: bool = Field(example=True)
+    total: int = Field(description="Número total de resultados encontrados", examples=[100])
+    limit: int = Field(examples=[10])
+    offset: int = Field(examples=[0])
+    has_more: bool = Field(examples=[True])
 
 
 router = APIRouter()
