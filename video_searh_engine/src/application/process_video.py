@@ -1,9 +1,17 @@
 # Application service for processing video
 import os
+import time
 
 from domain.interfaces.embedder import VectorEmbedderInterface
 from domain.interfaces.extractor import FrameExtractorInterface
 from domain.interfaces.repository import VectorRepositoryInterface
+from observability.metrics import (
+    EXTRACTION_DURATION,
+    FRAMES_EXTRACTED,
+    FRAMES_INDEXED,
+    VIDEO_PROCESSING_DURATION,
+    VIDEOS_PROCESSED,
+)
 
 
 class ProcessVideoService:
@@ -27,24 +35,36 @@ class ProcessVideoService:
         resolved_name = video_name or os.path.splitext(os.path.basename(video_source))[0]
         if not resolved_name or not resolved_name.strip():
             raise ValueError("video_name no puede estar vacío")
+        started_at = time.perf_counter()
+        status = "error"
+        try:
+            extraction_started_at = time.perf_counter()
+            frames = await self.extractor.extract(video_source)
+            EXTRACTION_DURATION.observe(time.perf_counter() - extraction_started_at)
+            FRAMES_EXTRACTED.inc(len(frames))
 
-        frames = await self.extractor.extract(video_source)
-        if not frames:
-            return {"video_name": resolved_name, "frames_processed": 0, "embeddings_saved": 0}
+            if not frames:
+                status = "success"
+                return {"video_name": resolved_name, "frames_processed": 0, "embeddings_saved": 0}
+            images = [f.image for f in frames]
+            embeddings = await self.embedder.embed_image(images)
 
-        images = [f.image for f in frames]
-        embeddings = await self.embedder.embed_image(images)
-        await self.repository.delete_by_video(
-            resolved_name
-        )  # Eliminar vectores previos del mismo video
-        await self.repository.save_vectors(
-            video_name=resolved_name,
-            frame_ids=[f.frame_id for f in frames],
-            timestamps=[f.timestamp_seconds for f in frames],
-            vectors=embeddings,
-        )
-        return {
-            "video_name": resolved_name,
-            "frames_processed": len(frames),
-            "embeddings_saved": len(embeddings),
-        }
+            await self.repository.delete_by_video(
+                resolved_name
+            )  # Eliminar vectores previos del mismo video
+            await self.repository.save_vectors(
+                video_name=resolved_name,
+                frame_ids=[f.frame_id for f in frames],
+                timestamps=[f.timestamp_seconds for f in frames],
+                vectors=embeddings,
+            )
+            FRAMES_INDEXED.inc(len(embeddings))
+            status = "success"
+            return {
+                "video_name": resolved_name,
+                "frames_processed": len(frames),
+                "embeddings_saved": len(embeddings),
+            }
+        finally:
+            VIDEO_PROCESSING_DURATION.observe(time.perf_counter() - started_at)
+            VIDEOS_PROCESSED.labels(status=status).inc()

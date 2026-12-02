@@ -40,6 +40,7 @@ def test_metrics_endpoint(client):
     r = client.get("/metrics")
     assert r.status_code == 200
     assert "http_requests_total" in r.text
+    assert "viewtag_frames_extracted_total" in r.text
 
 
 def test_process_video_success(client):

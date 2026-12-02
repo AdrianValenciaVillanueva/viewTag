@@ -1,7 +1,10 @@
 # Application service for searching video
+import time
+
 from config.settings import settings
 from domain.interfaces.embedder import VectorEmbedderInterface
 from domain.interfaces.repository import SearchPage, VectorRepositoryInterface
+from observability.metrics import SEARCH_DURATION, SEARCH_RESULTS, SEARCHES
 
 
 class SearchVideoService:
@@ -23,9 +26,21 @@ class SearchVideoService:
         if offset < 0:
             raise ValueError("offset debe ser >= 0")
 
-        # Convert the query text into a vector representation
-        query_vector = await self.embedder.embed_text(query.strip())
-        # Search for similar videos based on the query vector
-        return await self.repository.search_similar(
-            query_vector=query_vector, limit=limit, offset=offset, video_name=video_name
-        )
+        started_at = time.perf_counter()
+        status = "error"
+
+        try:
+            # Convert the query text into a vector representation
+            query_vector = await self.embedder.embed_text(query.strip())
+
+            # Search for similar videos based on the query vector
+            page = await self.repository.search_similar(
+                query_vector=query_vector, limit=limit, offset=offset, video_name=video_name
+            )
+
+            SEARCH_RESULTS.observe(len(page.results))
+            status = "success"
+            return page
+        finally:
+            SEARCH_DURATION.observe(time.perf_counter() - started_at)
+            SEARCHES.labels(status=status).inc()

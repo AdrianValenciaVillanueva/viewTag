@@ -1,5 +1,6 @@
 import asyncio
 import io
+import time
 from typing import Any, cast
 
 import torch
@@ -9,6 +10,7 @@ from transformers import AutoProcessor, SiglipModel  # type: ignore[attr-defined
 from config.settings import settings
 from domain.interfaces.cache import EmbeddingCacheInterface
 from domain.interfaces.embedder import VectorEmbedderInterface
+from observability.metrics import CACHE_LOOKUPS, EMBEDDING_DURATION, EMBEDDINGS_COMPUTED
 
 
 def _move_to_device(inputs: Any, device: str) -> Any:
@@ -98,6 +100,11 @@ class SigLIPEmbedder(VectorEmbedderInterface):
         # 1. Consultar cache (batch con mget para reducir round trips a Redis)
         if self.cache is not None:
             cached_vectors = await self.cache.get_many(image_bytes_list, self.model_name)
+
+            hits = sum(1 for vector in cached_vectors if vector is not None)
+            CACHE_LOOKUPS.labels(result="hit").inc(hits)
+            CACHE_LOOKUPS.labels(result="miss").inc(len(cached_vectors) - hits)
+
             for i, cached in enumerate(cached_vectors):
                 if cached is not None:
                     all_vectors[i] = cached
@@ -130,11 +137,16 @@ class SigLIPEmbedder(VectorEmbedderInterface):
             return cast(list[list[float]], image_features.cpu().tolist())
 
         all_vectors: list[list[float]] = []
+        started_at = time.perf_counter()
+
         with torch.inference_mode():
             for i in range(0, len(images), self.image_batch_size):
                 chunk = images[i : i + self.image_batch_size]
                 vectors = await asyncio.to_thread(_process_batch, chunk)
                 all_vectors.extend(vectors)
+
+        EMBEDDING_DURATION.labels(modality="image").observe(time.perf_counter() - started_at)
+        EMBEDDINGS_COMPUTED.labels(modality="image").inc(len(all_vectors))
         return all_vectors
 
     async def embed_text(self, text: str) -> list[float]:
@@ -160,4 +172,9 @@ class SigLIPEmbedder(VectorEmbedderInterface):
             text_features = text_features / norms
             return cast(list[float], text_features.squeeze(0).cpu().tolist())
 
-        return await asyncio.to_thread(_process_text)
+        started_at = time.perf_counter()
+        result = await asyncio.to_thread(_process_text)
+
+        EMBEDDING_DURATION.labels(modality="text").observe(time.perf_counter() - started_at)
+        EMBEDDINGS_COMPUTED.labels(modality="text").inc()
+        return result
