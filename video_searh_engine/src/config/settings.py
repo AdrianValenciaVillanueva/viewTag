@@ -55,6 +55,9 @@ class Settings(BaseSettings):
     cors_allowed_origins: str = ""  # separados por coma; vacío = solo mismo origen
     max_request_size_mb: int = 100  # límite de tamaño de body en MB
 
+    # reverse proxy, vacio no confia en ninguna proxy
+    forwarded_allow_ips: str = "127.0.0.1"
+
     # cache redis
     redis_url: str = ""
     embedding_cache_ttl_seconds: int = 86400

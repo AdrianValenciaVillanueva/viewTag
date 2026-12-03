@@ -124,7 +124,12 @@ def main() -> None:
     import uvicorn
 
     uvicorn.run(
-        "api.main:app", host=settings.api_host, port=settings.api_port, reload=settings.api_reload
+        "api.main:app",
+        host=settings.api_host,
+        port=settings.api_port,
+        reload=settings.api_reload,
+        proxy_headers=True,
+        forwarded_allow_ips=settings.forwarded_allow_ips,
     )
 
 
