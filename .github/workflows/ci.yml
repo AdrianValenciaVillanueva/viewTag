@@ -5,6 +5,12 @@
 name: CI
 
 on:
+  workflow_dispatch:
+    inputs:
+      run_gpu:
+        description: "Run optional GPU checks"
+        type: boolean
+        default: false
   push:
     branches: [main]
   pull_request:
@@ -36,6 +42,7 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
+          cache-dependency-path: video_searh_engine/pyproject.toml
 
       - name: Install ruff
         run: pip install ruff
@@ -62,6 +69,7 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
+          cache-dependency-path: video_searh_engine/pyproject.toml
 
       - name: Install dependencies
         run: |
@@ -91,6 +99,7 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
+          cache-dependency-path: video_searh_engine/pyproject.toml
 
       - name: Install dependencies
         run: |
@@ -127,6 +136,7 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
+          cache-dependency-path: video_searh_engine/pyproject.toml
 
       - name: Install system dependencies
         run: |
@@ -196,7 +206,7 @@ jobs:
     name: Docker Build (GPU)
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    if: github.event_name == 'workflow_dispatch' && inputs.run_gpu
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
