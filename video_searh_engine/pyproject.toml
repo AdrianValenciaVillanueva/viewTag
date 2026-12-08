@@ -51,6 +51,9 @@ viewtag-api = "api.main:main"
 where = ["src"]
 include = ["*"]
 
+[tool.setuptools.package-data]
+"*" = ["py.typed"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
