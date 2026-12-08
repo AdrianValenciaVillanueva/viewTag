@@ -5,7 +5,8 @@ from typing import Any, cast
 
 import torch
 from PIL import Image
-from transformers import AutoProcessor, SiglipModel  # type: ignore[attr-defined]
+from transformers import SiglipModel
+from transformers.models.auto.processing_auto import AutoProcessor
 
 from config.settings import settings
 from domain.interfaces.cache import EmbeddingCacheInterface
@@ -71,16 +72,14 @@ class SigLIPEmbedder(VectorEmbedderInterface):
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
 
         # Cargar processor y modelo preentrenado
+        load_processor = cast(Any, AutoProcessor.from_pretrained)
+        load_model = cast(Any, SiglipModel.from_pretrained)
         if self.model_path:
-            self.processor = AutoProcessor.from_pretrained(self.model_path, local_files_only=True)
-            self.model = (
-                SiglipModel.from_pretrained(self.model_path, local_files_only=True)
-                .to(self.device)
-                .eval()
-            )
+            self.processor = load_processor(self.model_path, local_files_only=True)
+            self.model = load_model(self.model_path, local_files_only=True).to(self.device).eval()
         else:
-            self.processor = AutoProcessor.from_pretrained(self.model_name)
-            self.model = SiglipModel.from_pretrained(self.model_name).to(self.device).eval()
+            self.processor = load_processor(self.model_name)
+            self.model = load_model(self.model_name).to(self.device).eval()
 
     async def embed_image(self, images: list[Image.Image]) -> list[list[float]]:
         """Convierte una lista de imágenes en una lista de vectores embedding normalizados."""
