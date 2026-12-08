@@ -104,7 +104,7 @@ cd video_searh_engine
 pip install -e .
 viewtag-api
 # Usa config del .env (host, port, reload)
-# docs interactivas en http://localhost:8001/docs (o tu API_PORT)
+# docs interactivas en http://localhost:8000/docs (o tu API_PORT)
 ```
 
 ### Opción 2: Python directo
@@ -273,7 +273,7 @@ Pipeline completo en `.github/workflows/ci.yml`:
 | `unit-tests` | `pytest tests/unit -v` | Push/PR a `main` |
 | `integration-tests` | `pytest tests/integration -v` (modelo real + Qdrant mem) | Push/PR a `main` |
 | `docker-build` | Build imagen CPU + smoke test `curl /health` | Push/PR a `main` |
-| `docker-build-gpu` | Build + test imagen GPU | Manual / Schedule |
+| `docker-build-gpu` | Build + test imagen GPU | Manual (`run_gpu=true`) |
 | `release` | Build/push a **GHCR** + GitHub Release | Tag `v*` |
 
 **Release automático:** Al hacer push de un tag `v1.0.0`, se publican:
@@ -300,9 +300,10 @@ pre-commit run --all-files
 - `gitleaks` — Escanea secrets (API keys, tokens)
 - `check-yaml/toml`, `end-of-file-fixer`, `trailing-whitespace`, `mixed-line-ending(lf)`
 
-## Script Helper — `./dev.sh`
+## Script Helper — `video_searh_engine/dev.sh`
 
 ```bash
+cd video_searh_engine
 ./dev.sh <comando>
 
 Comandos:
@@ -354,7 +355,7 @@ Logging con `structlog` + `python-json-logger`. Output JSON por línea:
 Endpoint expuesto automáticamente con `prometheus-fastapi-instrumentator`:
 
 ```bash
-curl http://localhost:8001/metrics
+curl http://localhost:8000/metrics
 ```
 
 Métricas incluidas:
@@ -384,52 +385,24 @@ Cierre ordenado en `lifespan` de FastAPI:
 - Logs estructurados para auditoría
 - Compatible con `docker stop` (SIGTERM), `kubectl delete pod`, `Ctrl+C`
 
-## Script Helper — `./dev.sh`
-
-```bash
-./dev.sh <comando>
-
-Comandos:
-  setup         → venv + deps + pre-commit install
-  test          → Todos los tests (unit + integration)
-  test-unit     → Solo unit tests
-  test-int      → Solo integration tests
-  lint          → ruff check
-  format        → ruff format + fix
-  type-check    → mypy --strict
-  check         → lint + type-check + test-unit (todo)
-  run           → viewtag-api (usa .env)
-  run-docker    → docker compose up --build
-  build-docker  → docker build -t viewtag .
-  clean         → Limpia caches (__pycache__, .pytest_cache, etc.)
-  pre-commit    → Instala/actualiza hooks
-  help          → Muestra esta ayuda
-```
-
-Ejemplo flujo diario:
-```bash
-./dev.sh setup       # Primera vez
-./dev.sh check       # Antes de commit/PR
-./dev.sh run         # Desarrollo local
-./dev.sh run-docker  # Test en contenedor
-./dev.sh build-docker  # docker build -t viewtag .
-```
-
 ## Pendiente
 
-### Producción / Robustez
-- (completado) Rate limiting / API keys (`slowapi`)
+### Observabilidad
+- Tracing *(opcional)*
 
-### Escalabilidad / Performance
-- Cache de embeddings (Redis / disco) para reprocesamiento
-- Async real en infraestructura (extractor, embedder, repo)
-- Batch processing endpoint (`POST /process-videos`)
+### Seguridad / Producción
+- Configurar `FORWARDED_ALLOW_IPS`, proxies confiables, XFF limpio y API no accesible directo *(si hay reverse proxy)*
+- `RATE_LIMIT_STORAGE_URI=redis://...` *(producción multi-worker)*
 
-### Calidad de vida
-- Tests de carga (locust/k6)
-- OpenAPI examples + tags en Swagger UI
+### DX / Features
+- Tests de carga (`locust` / `k6`)
 - Webhook callbacks (`POST /callback` al terminar procesar)
-- Multi-tenancy real (`tenant_id` + aislamiento datos)
+- Multi-tenancy real (`tenant_id` + aislamiento de datos)
+- Async real en infraestructura (extractor, embedder, repo)
+- Alinear mocks async del `conftest`
+
+### Calidad
+- Actualizar pin de `qdrant-client`
 
 ## Rate Limiting + API Keys
 
@@ -457,10 +430,10 @@ Permite buckets de rate limit separados por cliente:
 
 ```bash
 # Sin API Key → bucket por IP (límite compartido)
-curl http://localhost:8001/health
+curl http://localhost:8000/health
 
 # Con API Key → bucket propio (límite independiente)
-curl -H "X-API-Key: mi-api-key-secreta" http://localhost:8001/search?q=test
+curl -H "X-API-Key: mi-api-key-secreta" http://localhost:8000/search?q=test
 ```
 
 - Cada API Key tiene su propio bucket de rate limit independiente
@@ -493,5 +466,3 @@ RATE_LIMIT_STORAGE_URI=redis://localhost:6379
 @router.get("/endpoint-costoso")
 async def endpoint_costoso(...):
 ```
-
-## Script Helper — `./dev.sh`
