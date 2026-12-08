@@ -12,19 +12,20 @@ from slowapi.util import get_remote_address
 from config.settings import settings
 
 
+def _api_key_is_allowed(api_key: str) -> bool:
+    """Return whether an API key is allowed; empty API_KEYS disables validation."""
+    allowed = [key.strip() for key in settings.api_keys.split(",") if key.strip()]
+    return not allowed or api_key in allowed
+
+
 def get_client_id(request: Request) -> str:
-    """
-    Identificador único para rate limiting.
-    Combina IP + API Key si existe, sino solo IP.
-    """
-    # Intentar obtener API Key del header
+    """Identificador único para rate limiting: API key si existe, si no IP."""
     api_key = request.headers.get("X-API-Key")
     if api_key:
-        allowed = [key.strip() for key in settings.api_keys.split(",") if key.strip()]
-        if allowed and api_key not in allowed:
-            raise HTTPException(status_code=401, detail="Invalid API Key")
+        if not _api_key_is_allowed(api_key):
+            raise HTTPException(status_code=401, detail="Invalid API key")
         return f"api_key:{api_key}"
-    return get_remote_address(request)  # Fallback a IP
+    return get_remote_address(request)
 
 
 # Limiter global - usa client_id (IP + API Key)
@@ -60,8 +61,7 @@ def validate_api_key(request: Request) -> None:
     if not api_key:
         return
 
-    allowed = [k.strip() for k in settings.api_keys.split(",") if k.strip()]
-    if allowed and api_key not in allowed:
+    if not _api_key_is_allowed(api_key):
         raise HTTPException(status_code=401, detail="Invalid API key")
 
 
